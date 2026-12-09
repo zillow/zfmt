@@ -113,8 +113,10 @@ Other breaking changes to plan for:
 
 - `zfmtproto` accepts only messages generated with `google.golang.org/protobuf` (APIv2). Regenerate `.pb.go` files
   built against the deprecated `github.com/golang/protobuf`.
-- `zfmtjson` uses `encoding/json/v2` but keeps v1's wire behavior for nil slices and maps and for case-insensitive
-  name matching. Invalid UTF-8 and duplicate object names are now errors instead of being silently accepted.
+- `zfmtjson` uses `encoding/json/v2` with `encoding/json.DefaultOptionsV1()` for full v1 wire compatibility
+  (including `time.Duration` as nanoseconds, legacy `omitempty`, nil slices/maps as `null`, deterministic map key
+  sorting, HTML escaping, and case-insensitive name matching). Invalid UTF-8 and duplicate object names are now
+  errors instead of being silently accepted.
 - `zfmtavro` accepts only `github.com/heetch/avro` generated types. Types generated with
   `github.com/actgardner/gogen-avro` are no longer supported; regenerate them with `avrogo`.
 - `zfmtbytes` (the 1.x `string` formatter) now also unmarshals into `*string` and `*[]byte`.

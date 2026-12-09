@@ -2,6 +2,7 @@ package zfmtjson
 
 import (
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/require"
@@ -45,6 +46,62 @@ func TestFormatter_Marshal_NilSliceAndMapAreNull(t *testing.T) {
 	require.JSONEq(t, `{"Tags":null,"Labels":null}`, string(b))
 }
 
+func TestFormatter_Marshal_V1WireCompatibility(t *testing.T) {
+	t.Run("time.Duration encodes and decodes as integer nanoseconds", func(t *testing.T) {
+		fmtr := Formatter{}
+		type payload struct {
+			Timeout time.Duration
+		}
+		in := payload{Timeout: 5 * time.Second}
+
+		b, err := fmtr.Marshal(in)
+		require.NoError(t, err)
+		require.Equal(t, `{"Timeout":5000000000}`, string(b))
+
+		var got payload
+		require.NoError(t, fmtr.Unmarshal(b, &got))
+		require.Equal(t, in, got)
+	})
+
+	t.Run("legacy omitempty omits zero scalar values", func(t *testing.T) {
+		fmtr := Formatter{}
+		in := struct {
+			Count   int    `json:"count,omitempty"`
+			Enabled bool   `json:"enabled,omitempty"`
+			Name    string `json:"name,omitempty"`
+		}{}
+
+		b, err := fmtr.Marshal(in)
+		require.NoError(t, err)
+		require.Equal(t, `{}`, string(b))
+	})
+
+	t.Run("map keys are sorted deterministically", func(t *testing.T) {
+		fmtr := Formatter{}
+		in := map[string]int{"d": 4, "b": 2, "a": 1, "c": 3, "e": 5}
+
+		b, err := fmtr.Marshal(in)
+		require.NoError(t, err)
+		require.Equal(t, `{"a":1,"b":2,"c":3,"d":4,"e":5}`, string(b))
+	})
+
+	t.Run("HTML characters are escaped as in v1", func(t *testing.T) {
+		fmtr := Formatter{}
+
+		b, err := fmtr.Marshal("<a>&b")
+		require.NoError(t, err)
+		require.Equal(t, `"\u003ca\u003e\u0026b"`, string(b))
+	})
+
+	t.Run("byte arrays marshal as JSON number arrays", func(t *testing.T) {
+		fmtr := Formatter{}
+
+		b, err := fmtr.Marshal([3]byte{1, 2, 3})
+		require.NoError(t, err)
+		require.Equal(t, `[1,2,3]`, string(b))
+	})
+}
+
 func TestFormatter_Unmarshal_NameMatching(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -71,15 +128,16 @@ func TestFormatter_Unmarshal_NameMatching(t *testing.T) {
 	}
 }
 
-// json/v2 randomizes parts of its error text (for example "cannot" vs "unable to"), so wantErr
-// matches only the stable tail of each message.
+// DefaultOptionsV1 enables ReportErrorsWithLegacySemantics for v1-style error types/strings while
+// json/v2 error text (such as invalid UTF-8 and duplicate names) may vary its prefix, so wantErr
+// matches the stable substring of each message.
 func TestFormatter_Marshal_Errors(t *testing.T) {
 	tests := []struct {
 		name    string
 		input   any
 		wantErr string
 	}{
-		{name: "unsupported type", input: make(chan int), wantErr: "marshal from Go chan int"},
+		{name: "unsupported type", input: make(chan int), wantErr: "unsupported type: chan int"},
 		{name: "invalid UTF-8", input: "\xff", wantErr: "invalid UTF-8"},
 	}
 	for _, tt := range tests {
@@ -102,7 +160,8 @@ func TestFormatter_Unmarshal_Errors(t *testing.T) {
 		data    string
 		wantErr string
 	}{
-		{name: "truncated json", data: `{"Id":`, wantErr: "unexpected EOF"},
+		{name: "truncated json", data: `{"Id":`, wantErr: "unexpected end of JSON input"},
+		{name: "invalid UTF-8", data: "{\"Id\":\"\xff\"}", wantErr: "invalid UTF-8"},
 		{name: "duplicate object name", data: `{"Id":"a","Id":"b"}`, wantErr: "duplicate object member name"},
 		{name: "duplicate name differing only in case", data: `{"Id":"a","id":"b"}`, wantErr: "duplicate object member name"},
 	}

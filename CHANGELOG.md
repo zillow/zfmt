@@ -23,8 +23,9 @@ and gets no further releases; there is no root module after the split.
 ### github.com/zillow/zfmt/zfmtjson 1.0.0
 
 - `Formatter` (was `zfmt.JSONFormatter`).
-- Encodes with `encoding/json/v2`, configured to keep the wire behavior of `encoding/json` (v1): nil slices and
-  maps marshal as `null`, and object names match struct fields case-insensitively without ignoring `_` or `-`.
+- Encodes with `encoding/json/v2` using `encoding/json.DefaultOptionsV1()` for full `encoding/json` (v1) wire
+  compatibility (including `time.Duration` as integer nanoseconds, legacy `omitempty`, nil slices and maps as
+  `null`, sorted map keys, HTML escaping, and case-insensitive field matching without ignoring `_` or `-`).
 - Breaking: v2's stricter input checks stay on. Invalid UTF-8 is an error instead of being replaced with U+FFFD, and
   duplicate object names (including names that differ only in case) are an error instead of the last one winning.
 - Breaking: `zfmt.SchematizedJSONFormatter` (`json_schema`) is removed. Use the JSON schema registry marshaler in
