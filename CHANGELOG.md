@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 This project adheres to Semantic Versioning. Each module in the repository is versioned independently.
 
-## Unreleased
+## 2026-12-12: module split, each module at 1.0.0
 
 ### Module split
 
